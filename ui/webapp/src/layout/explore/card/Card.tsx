@@ -31,6 +31,21 @@ const Card = (props: Props) => {
   const [stars, setStars] = createSignal<number>();
   const [primaryRepoUrl, setPrimaryRepoUrl] = createSignal<string>();
 
+  const annotationCount = (key: string): number | undefined => {
+    const value = props.item.annotations?.[key];
+    if (isUndefined(value)) {
+      return undefined;
+    }
+    const parsed = Number.parseInt(value, 10);
+    return Number.isNaN(parsed) ? undefined : parsed;
+  };
+
+  const inputCount = () => annotationCount('inputs_count');
+  const outputCount = () => annotationCount('outputs_count');
+  const examplesCount = () => annotationCount('examples_count');
+  const hasDatasetStats = () =>
+    !isUndefined(inputCount()) || !isUndefined(outputCount()) || !isUndefined(examplesCount());
+
   onMount(() => {
     setDescription(getItemDescription(props.item));
     let starsCount: number | undefined;
@@ -150,26 +165,34 @@ const Card = (props: Props) => {
       <div
         class={`d-flex flex-row justify-content-between align-items-baseline text-muted mt-auto pt-1 ${styles.additionalInfo}`}
       >
-        <div class="d-flex flex-row align-items-center text-nowrap">
-          <Switch>
-            <Match when={!isUndefined(stars())}>
-              <div class="d-flex flex-row align-items-baseline">
-                <small class={`me-1 ${styles.legend}`}>GitHub stars:</small>
-                <div class="fw-semibold">{stars ? prettifyNumber(stars()!, 1) : '-'}</div>
-              </div>
-            </Match>
-            <Match
-              when={
-                isUndefined(props.item.maturity) &&
-                !isUndefined(props.item.crunchbase_data) &&
-                !isUndefined(props.item.crunchbase_data.funding) &&
-                props.item.crunchbase_data.funding > 0
-              }
-            >
-              <small class={`me-1 ${styles.legend}`}>Funding:</small>
-              <div class="fw-semibold">{prettifyNumber(props.item.crunchbase_data!.funding!)}</div>
-            </Match>
-          </Switch>
+        <div class="d-flex flex-column align-items-start text-nowrap">
+          <div class="d-flex flex-row align-items-center">
+            <Switch>
+              <Match when={!isUndefined(stars())}>
+                <div class="d-flex flex-row align-items-baseline">
+                  <small class={`me-1 ${styles.legend}`}>GitHub stars:</small>
+                  <div class="fw-semibold">{stars ? prettifyNumber(stars()!, 1) : '-'}</div>
+                </div>
+              </Match>
+              <Match
+                when={
+                  isUndefined(props.item.maturity) &&
+                  !isUndefined(props.item.crunchbase_data) &&
+                  !isUndefined(props.item.crunchbase_data.funding) &&
+                  props.item.crunchbase_data.funding > 0
+                }
+              >
+                <small class={`me-1 ${styles.legend}`}>Funding:</small>
+                <div class="fw-semibold">{prettifyNumber(props.item.crunchbase_data!.funding!)}</div>
+              </Match>
+            </Switch>
+          </div>
+
+          <Show when={hasDatasetStats()}>
+            <small class={`mt-1 ${styles.legend}`}>
+              Datasets: I {inputCount() ?? '-'} O {outputCount() ?? '-'} E {examplesCount() ?? '-'}
+            </small>
+          </Show>
         </div>
 
         <Show when={!isUndefined(props.item.tag) && props.item.tag!.length > 0}>

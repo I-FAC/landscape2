@@ -18,6 +18,7 @@ export interface Featured {
 }
 
 export interface Item extends BaseItem {
+  annotations?: { [key: string]: string };
   website?: string;
   accepted_at?: string;
   homepage_url?: string;

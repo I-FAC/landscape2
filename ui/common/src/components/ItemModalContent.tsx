@@ -180,6 +180,10 @@ const SummaryBadge = css`
   background-color: var(--color-stats-1);
 `;
 
+const AnnotationBadge = css`
+  background-color: var(--color-stats-1);
+`;
+
 const getPackageManagerIcon = (url: string): SVGIconKind => {
   const icon = SVGIconKind.PackageManager;
   const pkgManagerUrl = new URL(url);
@@ -216,6 +220,46 @@ export const ItemModalContent = (props: Props) => {
   const itemInfo = () => props.item;
   const [description, setDescription] = createSignal<string>();
   const [primaryRepo, setPrimaryRepo] = createSignal<Repository>();
+
+  const parseDelimitedList = (value?: string): string[] => {
+    if (isUndefined(value) || isEmpty(value)) {
+      return [];
+    }
+    return compact(
+      value
+        .split(/\s*[,;]\s*|\s*\n+\s*/g)
+        .map((entry) => entry.trim())
+        .filter((entry) => !isEmpty(entry))
+    );
+  };
+
+  const annotations = (): { [key: string]: string } => itemInfo()!.annotations || {};
+  const annotation = (key: string): string | undefined => annotations()[key];
+
+  const publicationLinks = () =>
+    (itemInfo()!.other_links || []).filter((link) => link.name.toLowerCase().startsWith('publication'));
+
+  const referenceLinks = () =>
+    (itemInfo()!.other_links || []).filter((link) => !link.name.toLowerCase().startsWith('publication'));
+
+  const inputCategories = () => parseDelimitedList(annotation('input_categories'));
+  const outputCategories = () => parseDelimitedList(annotation('output_categories'));
+  const inputDataNames = () => parseDelimitedList(annotation('input_data_names'));
+  const outputDataNames = () => parseDelimitedList(annotation('output_data_names'));
+  const datasetExamples = () => parseDelimitedList(annotation('dataset_examples'));
+
+  const hasDatasetMetadata = () => {
+    return (
+      !isEmpty(annotation('inputs_count')) ||
+      !isEmpty(annotation('outputs_count')) ||
+      !isEmpty(annotation('examples_count')) ||
+      inputCategories().length > 0 ||
+      outputCategories().length > 0 ||
+      inputDataNames().length > 0 ||
+      outputDataNames().length > 0 ||
+      datasetExamples().length > 0
+    );
+  };
 
   createEffect(
     on(itemInfo, () => {
@@ -465,10 +509,10 @@ export const ItemModalContent = (props: Props) => {
         {/* Description */}
         <div class={`mt-4 text-muted ${Description}`}>{description()}</div>
 
-        {/* Other links */}
-        <Show when={!isUndefined(itemInfo()!.other_links)}>
+        {/* References */}
+        <Show when={referenceLinks().length > 0}>
           <div class="d-flex flex-row flex-wrap align-items-center mt-2">
-            <For each={itemInfo()!.other_links}>
+            <For each={referenceLinks()}>
               {(link, index) => {
                 return (
                   <>
@@ -478,13 +522,50 @@ export const ItemModalContent = (props: Props) => {
                     >
                       {cutString(link.name, 30)}
                     </ExternalLink>
-                    <Show when={index() !== itemInfo()!.other_links!.length - 1}>
+                    <Show when={index() !== referenceLinks().length - 1}>
                       <div class="mx-2">·</div>
                     </Show>
                   </>
                 );
               }}
             </For>
+          </div>
+        </Show>
+
+        {/* Dataset metadata */}
+        <Show when={hasDatasetMetadata()}>
+          <div class={`position-relative border ${Fieldset}`}>
+            <div class={`position-absolute px-2 bg-white fw-semibold ${FieldsetTitle}`}>Datasets</div>
+            <div class="row g-4 my-0 mb-2 mt-1">
+              <Box value={annotation('inputs_count') || '-'} legend="Input groups" description="Input groups" />
+              <Box value={annotation('outputs_count') || '-'} legend="Output groups" description="Output groups" />
+              <Box value={annotation('examples_count') || '-'} legend="Dataset examples" description="Examples" />
+            </div>
+
+            <Show when={inputCategories().length > 0}>
+              <div class={`fw-bold text-uppercase mt-3 ${TitleInSection}`}>Input categories</div>
+              <For each={inputCategories()}>{(item) => <Badge text={item} class={`me-2 mt-2 ${AnnotationBadge}`} />}</For>
+            </Show>
+
+            <Show when={outputCategories().length > 0}>
+              <div class={`fw-bold text-uppercase mt-3 ${TitleInSection}`}>Output categories</div>
+              <For each={outputCategories()}>{(item) => <Badge text={item} class={`me-2 mt-2 ${AnnotationBadge}`} />}</For>
+            </Show>
+
+            <Show when={inputDataNames().length > 0}>
+              <div class={`fw-bold text-uppercase mt-3 ${TitleInSection}`}>Input datasets</div>
+              <For each={inputDataNames()}>{(item) => <Badge text={item} class={`me-2 mt-2 ${AnnotationBadge}`} />}</For>
+            </Show>
+
+            <Show when={outputDataNames().length > 0}>
+              <div class={`fw-bold text-uppercase mt-3 ${TitleInSection}`}>Output datasets</div>
+              <For each={outputDataNames()}>{(item) => <Badge text={item} class={`me-2 mt-2 ${AnnotationBadge}`} />}</For>
+            </Show>
+
+            <Show when={datasetExamples().length > 0}>
+              <div class={`fw-bold text-uppercase mt-3 ${TitleInSection}`}>Example datasets</div>
+              <For each={datasetExamples()}>{(item) => <Badge text={item} class={`me-2 mt-2 ${AnnotationBadge}`} />}</For>
+            </Show>
           </div>
         </Show>
 
@@ -842,6 +923,29 @@ export const ItemModalContent = (props: Props) => {
                 </div>
               </Show>
             </div>
+          </div>
+        </Show>
+
+        {/* Publications */}
+        <Show when={publicationLinks().length > 0}>
+          <div class={`position-relative border ${Fieldset}`}>
+            <div class={`position-absolute px-2 bg-white fw-semibold ${FieldsetTitle}`}>Publications</div>
+            <ol class="mb-0 mt-2 ps-3">
+              <For each={publicationLinks()}>
+                {(link, index) => {
+                  return (
+                    <li class="mb-2">
+                      <ExternalLink class={`text-muted text-decoration-underline ${TableLink}`} href={link.url}>
+                        {link.url}
+                      </ExternalLink>
+                      <Show when={!isEmpty(link.name)}>
+                        <div class="small text-muted text-uppercase mt-1">{link.name || `Publication ${index() + 1}`}</div>
+                      </Show>
+                    </li>
+                  );
+                }}
+              </For>
+            </ol>
           </div>
         </Show>
 

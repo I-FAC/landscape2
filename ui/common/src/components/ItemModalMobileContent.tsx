@@ -186,6 +186,33 @@ export const ItemModalMobileContent = (props: Props) => {
   const itemInfo = () => props.item;
   const [description, setDescription] = createSignal<string>();
 
+  const parseDelimitedList = (value?: string): string[] => {
+    if (isUndefined(value) || isEmpty(value)) {
+      return [];
+    }
+    return compact(
+      value
+        .split(/\s*[,;]\s*|\s*\n+\s*/g)
+        .map((entry) => entry.trim())
+        .filter((entry) => !isEmpty(entry))
+    );
+  };
+
+  const annotations = (): { [key: string]: string } => itemInfo()!.annotations || {};
+  const annotation = (key: string): string | undefined => annotations()[key];
+
+  const publicationLinks = () =>
+    (itemInfo()!.other_links || []).filter((link) => link.name.toLowerCase().startsWith('publication'));
+
+  const referenceLinks = () =>
+    (itemInfo()!.other_links || []).filter((link) => !link.name.toLowerCase().startsWith('publication'));
+
+  const inputCategories = () => parseDelimitedList(annotation('input_categories'));
+  const outputCategories = () => parseDelimitedList(annotation('output_categories'));
+  const inputDataNames = () => parseDelimitedList(annotation('input_data_names'));
+  const outputDataNames = () => parseDelimitedList(annotation('output_data_names'));
+  const datasetExamples = () => parseDelimitedList(annotation('dataset_examples'));
+
   createEffect(
     on(itemInfo, () => {
       if (!isUndefined(itemInfo()) && !isNull(itemInfo())) {
@@ -256,10 +283,10 @@ export const ItemModalMobileContent = (props: Props) => {
           </div>
         </div>
 
-        {/* Other links */}
-        <Show when={!isUndefined(itemInfo()!.other_links)}>
+        {/* References */}
+        <Show when={referenceLinks().length > 0}>
           <div class="d-flex flex-row flex-wrap align-items-center mb-3 mt-1">
-            <For each={itemInfo()!.other_links}>
+            <For each={referenceLinks()}>
               {(link, index) => {
                 return (
                   <>
@@ -269,7 +296,7 @@ export const ItemModalMobileContent = (props: Props) => {
                     >
                       {cutString(link.name, 30)}
                     </ExternalLink>
-                    <Show when={index() !== itemInfo()!.other_links!.length - 1}>
+                    <Show when={index() !== referenceLinks().length - 1}>
                       <div class={`me-2 mt-2 ${Dot}`}>·</div>
                     </Show>
                   </>
@@ -277,6 +304,52 @@ export const ItemModalMobileContent = (props: Props) => {
               }}
             </For>
           </div>
+        </Show>
+
+        {/* Dataset metadata */}
+        <Show
+          when={
+            !isEmpty(annotation('inputs_count')) ||
+            !isEmpty(annotation('outputs_count')) ||
+            !isEmpty(annotation('examples_count')) ||
+            inputCategories().length > 0 ||
+            outputCategories().length > 0 ||
+            inputDataNames().length > 0 ||
+            outputDataNames().length > 0 ||
+            datasetExamples().length > 0
+          }
+        >
+          <div class={`text-uppercase mt-3 fw-semibold border-bottom ${SectionTitle}`}>Datasets</div>
+          <div class="d-flex flex-row flex-wrap mb-3">
+            <Badge text={`Input groups: ${annotation('inputs_count') || '-'}`} class="me-2 mt-2" />
+            <Badge text={`Output groups: ${annotation('outputs_count') || '-'}`} class="me-2 mt-2" />
+            <Badge text={`Examples: ${annotation('examples_count') || '-'}`} class="me-2 mt-2" />
+          </div>
+
+          <Show when={inputCategories().length > 0}>
+            <div class={`fw-bold text-uppercase ${TitleInSection}`}>Input categories</div>
+            <For each={inputCategories()}>{(item) => <Badge text={item} class="me-2 mt-2" />}</For>
+          </Show>
+
+          <Show when={outputCategories().length > 0}>
+            <div class={`fw-bold text-uppercase mt-3 ${TitleInSection}`}>Output categories</div>
+            <For each={outputCategories()}>{(item) => <Badge text={item} class="me-2 mt-2" />}</For>
+          </Show>
+
+          <Show when={inputDataNames().length > 0}>
+            <div class={`fw-bold text-uppercase mt-3 ${TitleInSection}`}>Input datasets</div>
+            <For each={inputDataNames()}>{(item) => <Badge text={item} class="me-2 mt-2" />}</For>
+          </Show>
+
+          <Show when={outputDataNames().length > 0}>
+            <div class={`fw-bold text-uppercase mt-3 ${TitleInSection}`}>Output datasets</div>
+            <For each={outputDataNames()}>{(item) => <Badge text={item} class="me-2 mt-2" />}</For>
+          </Show>
+
+          <Show when={datasetExamples().length > 0}>
+            <div class={`fw-bold text-uppercase mt-3 ${TitleInSection}`}>Example datasets</div>
+            <For each={datasetExamples()}>{(item) => <Badge text={item} class="me-2 mt-2" />}</For>
+          </Show>
         </Show>
 
         {/* Additional categories */}
@@ -604,6 +677,24 @@ export const ItemModalMobileContent = (props: Props) => {
               </div>
             </Show>
           </div>
+        </Show>
+
+        {/* Publications */}
+        <Show when={publicationLinks().length > 0}>
+          <div class={`text-uppercase mt-3 fw-semibold border-bottom ${SectionTitle}`}>Publications</div>
+          <ol class="ps-3 mb-1">
+            <For each={publicationLinks()}>
+              {(link) => {
+                return (
+                  <li class="mb-2">
+                    <ExternalLink class="text-muted text-decoration-underline small" href={link.url}>
+                      {link.url}
+                    </ExternalLink>
+                  </li>
+                );
+              }}
+            </For>
+          </ol>
         </Show>
 
         {/* CLOMonitor */}
